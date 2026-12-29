@@ -50,6 +50,13 @@ import {
   loadSavedThemeId,
   saveThemeId,
 } from './lib/themeEngine';
+import {
+  buildShortcutDraftTransaction,
+  clearUrlSearchQuery,
+  hasProcessedShortcutTs,
+  markShortcutTsProcessed,
+  readShortcutQuery,
+} from './lib/shortcutPrefill';
 
 const DESKTOP_NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
   { id: 'overview', label: '總覽' },
@@ -82,6 +89,12 @@ export default function App() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [templateTx, setTemplateTx] = useState<Transaction | null>(null);
+  const [prefillSource, setPrefillSource] = useState<'duplicate' | 'shortcut'>('duplicate');
+
+  const initialSearchRef = useRef<string>(
+    typeof window !== 'undefined' ? window.location.search : ''
+  );
+  const shortcutHandledRef = useRef(false);
 
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -165,12 +178,14 @@ export default function App() {
   const openNewTransaction = () => {
     setEditingTx(null);
     setTemplateTx(null);
+    setPrefillSource('duplicate');
     setSheetOpen(true);
   };
 
   const openDuplicateTransaction = (tx: Transaction) => {
     setEditingTx(null);
     setTemplateTx(tx);
+    setPrefillSource('duplicate');
     setSheetOpen(true);
     notify('已載入複製內容（預設今日日期）');
   };
@@ -178,8 +193,50 @@ export default function App() {
   const openEditTransaction = (tx: Transaction) => {
     setEditingTx(tx);
     setTemplateTx(null);
+    setPrefillSource('duplicate');
     setSheetOpen(true);
   };
+
+  // Startup URL query prefill (amount, merchant, card, ts, src) -> opens confirmation sheet only.
+  useEffect(() => {
+    if (loading || loadError || shortcutHandledRef.current) return;
+    shortcutHandledRef.current = true;
+
+    const query = readShortcutQuery(initialSearchRef.current);
+    if (!query.hasPayload) return;
+
+    if (query.ts && hasProcessedShortcutTs(query.ts)) {
+      clearUrlSearchQuery();
+      notify('此筆快捷紀錄先前已處理過');
+      return;
+    }
+
+    if (query.ts) {
+      markShortcutTsProcessed(query.ts);
+    }
+
+    const { draft, matchedAccountName } = buildShortcutDraftTransaction(
+      query,
+      accounts,
+      currency
+    );
+
+    setEditingTx(null);
+    setTemplateTx(draft);
+    setPrefillSource('shortcut');
+    setSheetOpen(true);
+
+    clearUrlSearchQuery();
+
+    const hints: string[] = [];
+    if (matchedAccountName) hints.push(`已比對帳戶「${matchedAccountName}」`);
+    if (draft.tags.length > 0) hints.push(`已標籤 #${draft.tags.join(' #')}`);
+    notify(
+      hints.length > 0
+        ? `請確認預填交易（${hints.join(' · ')}）`
+        : '已預填快捷交易，請確認後儲存'
+    );
+  }, [loading, loadError, accounts, currency, notify]);
 
   const handleSaveTransactions = async (txs: Transaction[]) => {
     await putTransactions(txs);
@@ -561,6 +618,7 @@ export default function App() {
         open={sheetOpen}
         editingTransaction={editingTx}
         templateTransaction={templateTx}
+        prefillSource={prefillSource}
         defaultAccountId={homeAccountId !== 'all' ? homeAccountId : null}
         accounts={accounts}
         categories={categories}
@@ -570,6 +628,7 @@ export default function App() {
         onClose={() => {
           setSheetOpen(false);
           setTemplateTx(null);
+          setPrefillSource('duplicate');
         }}
         onSave={handleSaveTransactions}
         onDelete={handleDeleteWithUndo}
