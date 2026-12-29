@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "記$",
+  "short_name": "記$",
+  "description": "輕量離線優先的個人記帳工具，採用整數最小單位運算避免浮點誤差，支援轉帳不計損益、IndexedDB 本機儲存與 JSON/CSV 匯出匯入。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#F8F5EE",
+  "background_color": "#F8F5EE",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
