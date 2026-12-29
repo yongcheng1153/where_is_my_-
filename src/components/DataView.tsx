@@ -24,6 +24,7 @@ import { estimateStorageUsageBytes } from '../lib/db';
 import { getTodayDateString } from '../lib/accounting';
 import { ThemeId } from '../lib/themeEngine';
 import { ThemeStudioPanel } from './ThemeStudioPanel';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface DataViewProps {
   accounts: Account[];
@@ -173,31 +174,34 @@ export function DataView({
         onNotify={onNotify}
       />
 
-      {/* Shortcut / Home Screen Icon Preview & Download */}
+      {/* Shortcut / Home Screen Icon Preview, Install & Download */}
       <section className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <img
-            src="/src/assets/images/shortcut_app_icon_1798535513486.jpg"
+            src="/pwa-512x512.png"
             alt="記$捷徑圖示縮圖"
             referrerPolicy="no-referrer"
             className="w-16 h-16 rounded-2xl border border-slate-200 object-cover shrink-0"
           />
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-slate-900">捷徑與主畫面圖示</h2>
+            <h2 className="text-base font-semibold text-slate-900">捷徑與桌面圖示</h2>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              簡單線條、純平塗無漸層的清淡配色，已設為網頁圖示與 iOS 主畫面捷徑縮圖，也可直接下載用於「捷徑」App。
+              已改為標準 PNG 圖示（192 / 512 / 180）與 Web App Manifest，支援 Chrome / Edge 桌面安裝及 iOS / Android 主畫面捷徑。
             </p>
           </div>
         </div>
-        <a
-          href="/src/assets/images/shortcut_app_icon_1798535513486.jpg"
-          download="cheng-ledger-shortcut-icon.jpg"
-          onClick={() => onNotify('已開始下載捷徑圖示')}
-          className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
-        >
-          <Download className="w-4 h-4" />
-          下載圖示
-        </a>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <PWAInstallButton />
+          <a
+            href="/pwa-512x512.png"
+            download="ji-dollar-shortcut-icon.png"
+            onClick={() => onNotify('已開始下載 PNG 捷徑圖示')}
+            className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Download className="w-4 h-4" />
+            下載 PNG
+          </a>
+        </div>
       </section>
 
       {/* Export & Import Grid */}
