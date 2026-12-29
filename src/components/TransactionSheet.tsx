@@ -37,8 +37,10 @@ import { TransactionKeypad } from './TransactionKeypad';
 interface TransactionSheetProps {
   open: boolean;
   editingTransaction: Transaction | null;
-  /** Optional template pre-filled when duplicating the last transaction */
+  /** Optional template pre-filled when duplicating the last transaction or from URL shortcut */
   templateTransaction?: Transaction | null;
+  /** Distinguishes duplicating a previous transaction from confirming a URL shortcut draft */
+  prefillSource?: 'duplicate' | 'shortcut';
   /** Optional account default (e.g. currently selected pill on home) */
   defaultAccountId?: string | null;
   accounts: Account[];
@@ -62,6 +64,7 @@ export function TransactionSheet({
   open,
   editingTransaction,
   templateTransaction,
+  prefillSource = 'duplicate',
   defaultAccountId,
   accounts,
   categories,
@@ -126,11 +129,24 @@ export function TransactionSheet({
 
     const sourceTx = editingTransaction ?? templateTransaction ?? null;
     if (sourceTx) {
+      const lastUsedAcct = getLastUsedAccountId();
+      const fallbackAcct =
+        (defaultAccountId && activeAccounts.some((a) => a.id === defaultAccountId)
+          ? defaultAccountId
+          : null) ??
+        (lastUsedAcct && activeAccounts.some((a) => a.id === lastUsedAcct)
+          ? lastUsedAcct
+          : null) ??
+        activeAccounts[0]?.id ??
+        accounts[0]?.id ??
+        '';
       setType(sourceTx.type);
       setAmountExpr(
-        centsToDecimalString(sourceTx.amountCents, currency.minorDigits, {
-          trimZeroDecimals: true,
-        })
+        sourceTx.amountCents > 0
+          ? centsToDecimalString(sourceTx.amountCents, currency.minorDigits, {
+              trimZeroDecimals: true,
+            })
+          : ''
       );
       setFeeText(
         sourceTx.feeCents && sourceTx.feeCents > 0
@@ -139,9 +155,9 @@ export function TransactionSheet({
             })
           : ''
       );
-      // When duplicating from template, always default to TODAY.
+      // When duplicating or confirming a shortcut draft, always default to TODAY.
       setDate(editingTransaction ? extractDateKey(sourceTx.occurredAtISO) : getTodayDateString());
-      setAccountId(sourceTx.accountId);
+      setAccountId(sourceTx.accountId || fallbackAcct);
       setToAccountId(sourceTx.toAccountId ?? '');
       setCategoryId(sourceTx.categoryId ?? '');
       setNote(sourceTx.note);
@@ -430,13 +446,22 @@ export function TransactionSheet({
 
         {/* Sheet Header */}
         <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
-          <h2 id="tx-sheet-title" className="text-base font-semibold text-slate-900">
-            {editingTransaction
-              ? '編輯紀錄'
-              : templateTransaction
-                ? '複製上一筆'
-                : '記一筆'}
-          </h2>
+          <div className="min-w-0">
+            <h2 id="tx-sheet-title" className="text-base font-semibold text-slate-900">
+              {editingTransaction
+                ? '編輯紀錄'
+                : templateTransaction
+                  ? prefillSource === 'shortcut'
+                    ? '確認新增紀錄'
+                    : '複製上一筆'
+                  : '記一筆'}
+            </h2>
+            {!editingTransaction && templateTransaction && prefillSource === 'shortcut' && (
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                已依網址參數預填（尚未寫入帳本，請確認後儲存）
+              </p>
+            )}
+          </div>
           <div className="flex items-center gap-1">
             {editingTransaction && (
               <button
