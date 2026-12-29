@@ -563,8 +563,8 @@ export function TransactionSheet({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-              <div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+              <div className="min-w-0">
                 <label htmlFor="tx-src-acct" className="block text-xs font-medium text-slate-500 mb-1">
                   轉出帳戶
                 </label>
@@ -572,7 +572,7 @@ export function TransactionSheet({
                   id="tx-src-acct"
                   value={accountId}
                   onChange={(e) => setAccountId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30"
+                  className="w-full min-w-0 h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-base md:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30"
                 >
                   {selectableAccounts.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -585,11 +585,11 @@ export function TransactionSheet({
                 type="button"
                 onClick={handleSwapTransferAccounts}
                 aria-label="對調轉出與轉入帳戶"
-                className="w-11 h-11 flex items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 <ArrowLeftRight className="w-4 h-4" />
               </button>
-              <div>
+              <div className="min-w-0">
                 <label htmlFor="tx-dst-acct" className="block text-xs font-medium text-slate-500 mb-1">
                   轉入帳戶
                 </label>
@@ -597,7 +597,7 @@ export function TransactionSheet({
                   id="tx-dst-acct"
                   value={toAccountId}
                   onChange={(e) => setToAccountId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30"
+                  className="w-full min-w-0 h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-base md:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30"
                 >
                   {selectableAccounts.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -610,20 +610,24 @@ export function TransactionSheet({
           )}
 
           {/* Compact Date + Account Row */}
-          <div className={`grid gap-2.5 ${type === 'transfer' ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          <div
+            className={`grid gap-2.5 ${
+              type === 'transfer' ? 'grid-cols-1' : 'grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]'
+            }`}
+          >
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
               aria-label="交易日期"
-              className="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30"
+              className="block w-full min-w-0 max-w-full h-11 px-2.5 sm:px-3 rounded-xl bg-slate-50 border border-slate-200 text-base md:text-xs md:font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30"
             />
             {type !== 'transfer' && (
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
                 aria-label="選擇帳戶"
-                className="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30"
+                className="w-full min-w-0 max-w-full h-11 px-2.5 sm:px-3 rounded-xl bg-slate-50 border border-slate-200 text-base md:text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30"
               >
                 {selectableAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -642,7 +646,7 @@ export function TransactionSheet({
             onChange={(e) => setNote(e.target.value)}
             placeholder={type === 'transfer' ? '備註（轉帳本金不計入損益）' : '寫點備註，例如：午餐便當…'}
             maxLength={120}
-            className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30 focus:border-[#0F5C4D]"
+            className="w-full min-w-0 h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-base md:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30 focus:border-[#0F5C4D]"
           />
 
           {/* Quick-Select Frequent Tags */}
