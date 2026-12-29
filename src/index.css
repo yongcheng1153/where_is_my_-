@@ -72,6 +72,31 @@
   }
 }
 
+/* Prevent iOS Safari / WebKit auto-zoom on focus (requires computed font-size >= 16px)
+   without disabling accessible pinch-to-zoom. Unlayered so it beats text-xs/text-sm on mobile. */
+@media (max-width: 767px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.text-lg):not(.text-xl):not(.text-2xl),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Prevent iOS Safari native date input from overflowing its grid/flex column */
+input[type="date"] {
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 /* ---------- Theme Texture Backgrounds ---------- */
 
 /* Warm wood stationery subtle dot paper */
