@@ -173,6 +173,33 @@ export function DataView({
         onNotify={onNotify}
       />
 
+      {/* Shortcut / Home Screen Icon Preview & Download */}
+      <section className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
+          <img
+            src="/src/assets/images/shortcut_app_icon_1798535513486.jpg"
+            alt="澄帳捷徑圖示縮圖"
+            referrerPolicy="no-referrer"
+            className="w-16 h-16 rounded-2xl border border-slate-200 object-cover shrink-0"
+          />
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-slate-900">捷徑與主畫面圖示</h2>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+              簡單線條、純平塗無漸層的清淡配色，已設為網頁圖示與 iOS 主畫面捷徑縮圖，也可直接下載用於「捷徑」App。
+            </p>
+          </div>
+        </div>
+        <a
+          href="/src/assets/images/shortcut_app_icon_1798535513486.jpg"
+          download="cheng-ledger-shortcut-icon.jpg"
+          onClick={() => onNotify('已開始下載捷徑圖示')}
+          className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
+        >
+          <Download className="w-4 h-4" />
+          下載圖示
+        </a>
+      </section>
+
       {/* Export & Import Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <section className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between gap-4">
