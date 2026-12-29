@@ -1,0 +1,6 @@
+{
+  "name": "澄帳 — 手機優先記帳工具",
+  "description": "輕量離線優先的個人記帳工具，採用整數最小單位運算避免浮點誤差，支援轉帳不計損益、IndexedDB 本機儲存與 JSON/CSV 匯出匯入。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
