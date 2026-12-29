@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CircleDollarSign,
   LayoutDashboard,
   ListOrdered,
   PieChart,
@@ -405,9 +406,15 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label="記$"
+            className="text-lg font-bold tracking-tight text-slate-900 inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            澄帳
+            <span>記</span>
+            <CircleDollarSign
+              className="brand-coin-icon w-[20px] h-[20px] shrink-0"
+              strokeWidth={2.2}
+              aria-hidden="true"
+            />
           </button>
 
           <nav className="hidden md:flex items-center gap-7" aria-label="主導覽">
