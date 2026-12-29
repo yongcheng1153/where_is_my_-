@@ -142,6 +142,15 @@ input[type="date"]::-webkit-date-and-time-value {
   color: #FFFFFF;
 }
 
+.brand-coin-icon {
+  color: var(--accent);
+}
+
+[data-theme="minecraft"] .ledger-header .brand-coin-icon {
+  color: #FFFDF5;
+  filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.55));
+}
+
 [data-theme="minecraft"] .ledger-nav {
   background-color: #EFECE2;
   border-top: 3px solid #4A4A4A;
