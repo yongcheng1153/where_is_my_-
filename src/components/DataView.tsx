@@ -178,7 +178,7 @@ export function DataView({
         <div className="flex items-center gap-4 min-w-0">
           <img
             src="/src/assets/images/shortcut_app_icon_1798535513486.jpg"
-            alt="澄帳捷徑圖示縮圖"
+            alt="記$捷徑圖示縮圖"
             referrerPolicy="no-referrer"
             className="w-16 h-16 rounded-2xl border border-slate-200 object-cover shrink-0"
           />
