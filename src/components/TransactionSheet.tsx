@@ -32,6 +32,7 @@ import {
   sortCategoriesByFrequency,
 } from '../lib/preferences';
 import { createId } from '../lib/seed';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 import { TransactionKeypad } from './TransactionKeypad';
 
 interface TransactionSheetProps {
@@ -234,6 +235,8 @@ export function TransactionSheet({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
+  useBodyScrollLock(open);
+
   if (!open) return null;
 
   const evalResult = amountExpr.trim()
@@ -430,22 +433,25 @@ export function TransactionSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-slate-900/45 backdrop-blur-[2px] animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end md:items-center justify-center overscroll-none animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="tx-sheet-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
-      <div className="w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[94vh] flex flex-col overflow-hidden animate-sheet-up shadow-xl">
+      {/* Dedicated backdrop swallows background touch-scroll without affecting inner form scroll */}
+      <div
+        className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px] touch-none"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div className="relative w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[94dvh] flex flex-col overflow-hidden overscroll-none animate-sheet-up shadow-xl">
         {/* Mobile grab handle */}
-        <div className="md:hidden pt-2 pb-1 flex justify-center shrink-0">
+        <div className="md:hidden pt-2 pb-1 flex justify-center shrink-0 touch-none">
           <div className="w-10 h-1 rounded-full bg-slate-300" aria-hidden="true" />
         </div>
 
         {/* Sheet Header */}
-        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 touch-none">
           <div className="min-w-0">
             <h2 id="tx-sheet-title" className="text-base font-semibold text-slate-900">
               {editingTransaction
@@ -489,7 +495,7 @@ export function TransactionSheet({
         <form
           id="tx-form"
           onSubmit={handleSubmit}
-          className="overflow-y-auto px-5 py-3.5 space-y-3.5 flex-1"
+          className="overflow-y-auto overscroll-contain px-5 py-3.5 space-y-3.5 flex-1"
         >
           {/* Type Switcher */}
           <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
@@ -757,7 +763,7 @@ export function TransactionSheet({
         </form>
 
         {/* Pinned Bottom Custom Keypad or Save Bar (respects iOS/Android safe-area-inset) */}
-        <div className="px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] border-t border-slate-100 bg-white shrink-0">
+        <div className="px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] border-t border-slate-100 bg-white shrink-0 overscroll-none">
           {showKeypad ? (
             <TransactionKeypad
               value={amountExpr}
