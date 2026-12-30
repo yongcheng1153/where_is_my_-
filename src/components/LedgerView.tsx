@@ -1,12 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, RotateCcw, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, RotateCcw } from 'lucide-react';
 import { Account, Category, CurrencyConfig, Transaction, TransactionType } from '../types';
-import { expandInstallments, formatDateHeader, groupTransactionsByDate } from '../lib/accounting';
+import {
+  DailySummary,
+  expandInstallments,
+  formatDateHeader,
+  groupTransactionsByDate,
+} from '../lib/accounting';
+import { getDaysInMonth } from '../lib/analytics';
 import { formatCents, safeAddCents, safeSubCents } from '../lib/money';
 import { MonthPicker } from './MonthPicker';
 import { TransactionRow } from './TransactionRow';
 
 type FilterType = 'all' | TransactionType;
+type IntervalMode = '10d' | '15d' | '1m';
+
+interface IntervalBucket {
+  key: string;
+  label: string;
+  dailyGroups: DailySummary[];
+  count: number;
+  incomeCents: number;
+  expenseCents: number;
+  transferPrincipalCents: number;
+}
 
 export interface LedgerFilterPreset {
   accountId?: string;
@@ -38,6 +55,97 @@ const FILTER_OPTIONS: Array<{ value: FilterType; label: string }> = [
   { value: 'transfer', label: '轉帳' },
 ];
 
+const INTERVAL_OPTIONS: Array<{ value: IntervalMode; label: string }> = [
+  { value: '10d', label: '10天' },
+  { value: '15d', label: '15天' },
+  { value: '1m', label: '1個月' },
+];
+
+function buildIntervalBuckets(
+  month: string,
+  dailyGroups: DailySummary[],
+  mode: IntervalMode
+): IntervalBucket[] {
+  if (dailyGroups.length === 0) return [];
+
+  const monthNum = Number(month.slice(5, 7));
+  const daysInMonth = getDaysInMonth(month);
+
+  if (mode === '1m') {
+    let count = 0;
+    let incomeCents = 0;
+    let expenseCents = 0;
+    let transferPrincipalCents = 0;
+    for (const g of dailyGroups) {
+      count += g.transactions.length;
+      incomeCents = safeAddCents(incomeCents, g.incomeCents);
+      expenseCents = safeAddCents(
+        expenseCents,
+        safeAddCents(g.expenseCents, g.transferFeeCents)
+      );
+      transferPrincipalCents = safeAddCents(transferPrincipalCents, g.transferPrincipalCents);
+    }
+    return [
+      {
+        key: `${month}_full`,
+        label: `${monthNum}/1 – ${monthNum}/${daysInMonth}（全月）`,
+        dailyGroups,
+        count,
+        incomeCents,
+        expenseCents,
+        transferPrincipalCents,
+      },
+    ];
+  }
+
+  const ranges =
+    mode === '10d'
+      ? [
+          { id: 'late', start: 21, end: daysInMonth, tag: '下旬' },
+          { id: 'mid', start: 11, end: 20, tag: '中旬' },
+          { id: 'early', start: 1, end: 10, tag: '上旬' },
+        ]
+      : [
+          { id: 'second', start: 16, end: daysInMonth, tag: '下半月' },
+          { id: 'first', start: 1, end: 15, tag: '上半月' },
+        ];
+
+  const buckets: IntervalBucket[] = [];
+  for (const r of ranges) {
+    const matched = dailyGroups.filter((g) => {
+      const day = Number(g.date.slice(8, 10));
+      return day >= r.start && day <= r.end;
+    });
+    if (matched.length === 0) continue;
+
+    let count = 0;
+    let incomeCents = 0;
+    let expenseCents = 0;
+    let transferPrincipalCents = 0;
+    for (const g of matched) {
+      count += g.transactions.length;
+      incomeCents = safeAddCents(incomeCents, g.incomeCents);
+      expenseCents = safeAddCents(
+        expenseCents,
+        safeAddCents(g.expenseCents, g.transferFeeCents)
+      );
+      transferPrincipalCents = safeAddCents(transferPrincipalCents, g.transferPrincipalCents);
+    }
+
+    buckets.push({
+      key: `${month}_${mode}_${r.id}`,
+      label: `${monthNum}/${r.start} – ${monthNum}/${r.end}（${r.tag}）`,
+      dailyGroups: matched,
+      count,
+      incomeCents,
+      expenseCents,
+      transferPrincipalCents,
+    });
+  }
+
+  return buckets;
+}
+
 export function LedgerView({
   month,
   onMonthChange,
@@ -56,7 +164,8 @@ export function LedgerView({
   const [accountFilter, setAccountFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<string>('');
-  const [query, setQuery] = useState('');
+  const [intervalMode, setIntervalMode] = useState<IntervalMode>('1m');
+  const [collapsedBuckets, setCollapsedBuckets] = useState<Record<string, boolean>>({});
 
   // Apply cross-filter preset when navigating from Analytics / Budget charts
   useEffect(() => {
@@ -65,7 +174,7 @@ export function LedgerView({
     setAccountFilter(presetFilter.accountId ?? 'all');
     setCategoryFilter(presetFilter.categoryId ?? 'all');
     setDateFilter(presetFilter.date ?? '');
-    setQuery('');
+    setCollapsedBuckets({});
   }, [presetFilter]);
 
   const accountsById = useMemo(
@@ -81,21 +190,18 @@ export function LedgerView({
     filterType !== 'all' ||
     accountFilter !== 'all' ||
     categoryFilter !== 'all' ||
-    dateFilter !== '' ||
-    query.trim() !== '';
+    dateFilter !== '';
 
   const clearAllFilters = () => {
     setFilterType('all');
     setAccountFilter('all');
     setCategoryFilter('all');
     setDateFilter('');
-    setQuery('');
   };
 
   const expanded = useMemo(() => expandInstallments(transactions), [transactions]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return expanded.filter((tx) => {
       if (!tx.occurredAtISO.startsWith(month)) return false;
       if (dateFilter && !tx.occurredAtISO.startsWith(dateFilter)) return false;
@@ -106,19 +212,20 @@ export function LedgerView({
       if (categoryFilter !== 'all') {
         if (tx.categoryId !== categoryFilter) return false;
       }
-      if (q) {
-        const acctName = accountsById.get(tx.accountId)?.name ?? '';
-        const toAcctName = tx.toAccountId ? accountsById.get(tx.toAccountId)?.name ?? '' : '';
-        const catName = tx.categoryId ? categoriesById.get(tx.categoryId)?.name ?? '' : '';
-        const tagsStr = (tx.tags ?? []).join(' ');
-        const haystack = `${tx.note} ${acctName} ${toAcctName} ${catName} ${tagsStr}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
       return true;
     });
-  }, [expanded, month, dateFilter, filterType, accountFilter, categoryFilter, query, accountsById, categoriesById]);
+  }, [expanded, month, dateFilter, filterType, accountFilter, categoryFilter]);
 
   const dailyGroups = useMemo(() => groupTransactionsByDate(filtered), [filtered]);
+
+  const intervalBuckets = useMemo(
+    () => buildIntervalBuckets(month, dailyGroups, intervalMode),
+    [month, dailyGroups, intervalMode]
+  );
+
+  const toggleBucket = (key: string) => {
+    setCollapsedBuckets((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const totals = useMemo(() => {
     let income = 0;
@@ -143,43 +250,20 @@ export function LedgerView({
           month={month}
           onChange={(next) => {
             setDateFilter('');
+            setCollapsedBuckets({});
             onMonthChange(next);
           }}
         />
       </div>
 
-      {/* Filters Toolbar */}
+      {/* Filters Toolbar (Account & Category side-by-side on one row) */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2.5">
-          <div className="relative">
-            <Search
-              className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜尋備註、標籤、分類或帳戶..."
-              className="w-full h-11 pl-9 pr-9 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30 focus:border-[#0F5C4D]"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                aria-label="清除搜尋"
-                className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 absolute right-1 top-1/2 -translate-y-1/2 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
+        <div className="grid grid-cols-2 gap-2.5">
           <select
             value={accountFilter}
             onChange={(e) => setAccountFilter(e.target.value)}
             aria-label="篩選帳戶"
-            className="h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 sm:w-40 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30 focus:border-[#0F5C4D]"
+            className="w-full min-w-0 h-11 px-2.5 sm:px-3 rounded-xl bg-slate-50 border border-slate-200 text-base md:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30 focus:border-[#0F5C4D]"
           >
             <option value="all">所有帳戶</option>
             {accounts.map((acct) => (
@@ -194,7 +278,7 @@ export function LedgerView({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="篩選類別"
-            className="h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 sm:w-40 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30 focus:border-[#0F5C4D]"
+            className="w-full min-w-0 h-11 px-2.5 sm:px-3 rounded-xl bg-slate-50 border border-slate-200 text-base md:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/30 focus:border-[#0F5C4D]"
           >
             <option value="all">所有類別</option>
             <optgroup label="支出類別">
@@ -218,6 +302,36 @@ export function LedgerView({
                 ))}
             </optgroup>
           </select>
+        </div>
+
+        {/* Time-interval browsing switcher (10天 / 15天 / 1個月) */}
+        <div className="flex items-center justify-between gap-2.5">
+          <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
+            時間間隔
+          </span>
+          <div
+            className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl flex-1 sm:flex-initial sm:min-w-[220px]"
+            role="group"
+            aria-label="選擇明細時間間隔分類"
+          >
+            {INTERVAL_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  setIntervalMode(opt.value);
+                  setCollapsedBuckets({});
+                }}
+                className={`min-h-[34px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  intervalMode === opt.value
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Active single-date cross-filter banner when jumped from daily bar chart */}
@@ -322,56 +436,120 @@ export function LedgerView({
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
-          {dailyGroups.map((group) => {
-            const totalDayExpense = safeAddCents(group.expenseCents, group.transferFeeCents);
-            const dayNetCents = safeSubCents(group.incomeCents, totalDayExpense);
+        <div className="space-y-5">
+          {intervalBuckets.map((bucket) => {
+            const isCollapsed = Boolean(collapsedBuckets[bucket.key]);
+            const bucketNetCents = safeSubCents(bucket.incomeCents, bucket.expenseCents);
+            const showIntervalHeader = intervalMode !== '1m' && !dateFilter;
+
             return (
-              <section
-                key={group.date}
-                className="bg-white border border-slate-200 rounded-2xl overflow-hidden"
-              >
-                <div className="px-4 py-2.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-700 tabular-nums">
-                    {formatDateHeader(group.date)}
-                  </span>
-                  <div className="flex items-center gap-2.5 text-xs font-mono tabular-nums">
-                    {group.incomeCents > 0 && (
-                      <span className="text-[#0F5C4D]">
-                        +{formatCents(group.incomeCents, currency, { hideZeroDecimals })}
+              <div key={bucket.key} className="space-y-3">
+                {showIntervalHeader && (
+                  <button
+                    type="button"
+                    onClick={() => toggleBucket(bucket.key)}
+                    aria-expanded={!isCollapsed}
+                    className="w-full min-h-[48px] px-4 py-2.5 bg-white border border-slate-200 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {isCollapsed ? (
+                        <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                      ) : (
+                        <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+                      )}
+                      <span className="text-sm font-semibold text-slate-900 tabular-nums truncate">
+                        {bucket.label}
                       </span>
-                    )}
-                    {totalDayExpense > 0 && (
-                      <span className="text-[#B33A3A]">
-                        −{formatCents(totalDayExpense, currency, { hideZeroDecimals })}
+                      <span className="text-xs text-slate-400 whitespace-nowrap shrink-0">
+                        {bucket.count} 筆
                       </span>
-                    )}
-                    {group.incomeCents > 0 && totalDayExpense > 0 && (
-                      <span className="text-slate-500 border-l border-slate-200 pl-2">
-                        小計 {formatCents(dayNetCents, currency, { showSign: true, hideZeroDecimals })}
-                      </span>
-                    )}
-                    {group.incomeCents === 0 && totalDayExpense === 0 && group.transferPrincipalCents > 0 && (
-                      <span className="text-slate-500">僅轉帳（不計損益）</span>
-                    )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-mono tabular-nums pl-6 sm:pl-0">
+                      {bucket.incomeCents > 0 && (
+                        <span className="text-[#0F5C4D]">
+                          +{formatCents(bucket.incomeCents, currency, { hideZeroDecimals })}
+                        </span>
+                      )}
+                      {bucket.expenseCents > 0 && (
+                        <span className="text-[#B33A3A]">
+                          −{formatCents(bucket.expenseCents, currency, { hideZeroDecimals })}
+                        </span>
+                      )}
+                      {bucket.incomeCents > 0 && bucket.expenseCents > 0 && (
+                        <span className="text-slate-500 border-l border-slate-200 pl-2">
+                          淨 {formatCents(bucketNetCents, currency, { showSign: true, hideZeroDecimals })}
+                        </span>
+                      )}
+                      {bucket.incomeCents === 0 &&
+                        bucket.expenseCents === 0 &&
+                        bucket.transferPrincipalCents > 0 && (
+                          <span className="text-slate-500">
+                            ⇄{formatCents(bucket.transferPrincipalCents, currency, { hideZeroDecimals })}（不計損益）
+                          </span>
+                        )}
+                    </div>
+                  </button>
+                )}
+
+                {(!showIntervalHeader || !isCollapsed) && (
+                  <div className="space-y-3">
+                    {bucket.dailyGroups.map((group) => {
+                      const totalDayExpense = safeAddCents(group.expenseCents, group.transferFeeCents);
+                      const dayNetCents = safeSubCents(group.incomeCents, totalDayExpense);
+                      return (
+                        <section
+                          key={group.date}
+                          className="bg-white border border-slate-200 rounded-2xl overflow-hidden"
+                        >
+                          <div className="px-4 py-2.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-700 tabular-nums">
+                              {formatDateHeader(group.date)}
+                            </span>
+                            <div className="flex items-center gap-2.5 text-xs font-mono tabular-nums">
+                              {group.incomeCents > 0 && (
+                                <span className="text-[#0F5C4D]">
+                                  +{formatCents(group.incomeCents, currency, { hideZeroDecimals })}
+                                </span>
+                              )}
+                              {totalDayExpense > 0 && (
+                                <span className="text-[#B33A3A]">
+                                  −{formatCents(totalDayExpense, currency, { hideZeroDecimals })}
+                                </span>
+                              )}
+                              {group.incomeCents > 0 && totalDayExpense > 0 && (
+                                <span className="text-slate-500 border-l border-slate-200 pl-2">
+                                  小計 {formatCents(dayNetCents, currency, { showSign: true, hideZeroDecimals })}
+                                </span>
+                              )}
+                              {group.incomeCents === 0 &&
+                                totalDayExpense === 0 &&
+                                group.transferPrincipalCents > 0 && (
+                                  <span className="text-slate-500">僅轉帳（不計損益）</span>
+                                )}
+                            </div>
+                          </div>
+                          <div className="divide-y divide-slate-100">
+                            {group.transactions.map((tx) => (
+                              <TransactionRow
+                                key={tx.id}
+                                transaction={tx}
+                                accountsById={accountsById}
+                                categoriesById={categoriesById}
+                                currency={currency}
+                                hideZeroDecimals={hideZeroDecimals}
+                                onSelect={onEditTransaction}
+                                onDelete={onDeleteTransaction}
+                                onDuplicate={onDuplicateTransaction}
+                              />
+                            ))}
+                          </div>
+                        </section>
+                      );
+                    })}
                   </div>
-                </div>
-                <div className="divide-y divide-slate-100">
-                  {group.transactions.map((tx) => (
-                    <TransactionRow
-                      key={tx.id}
-                      transaction={tx}
-                      accountsById={accountsById}
-                      categoriesById={categoriesById}
-                      currency={currency}
-                      hideZeroDecimals={hideZeroDecimals}
-                      onSelect={onEditTransaction}
-                      onDelete={onDeleteTransaction}
-                      onDuplicate={onDuplicateTransaction}
-                    />
-                  ))}
-                </div>
-              </section>
+                )}
+              </div>
             );
           })}
         </div>
