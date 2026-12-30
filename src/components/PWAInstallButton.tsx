@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MonitorDown, X } from 'lucide-react';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -11,6 +12,8 @@ export function PWAInstallButton() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+
+  useBodyScrollLock(showGuide);
 
   useEffect(() => {
     const isStandalone =
@@ -67,15 +70,17 @@ export function PWAInstallButton() {
 
       {showGuide && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center overscroll-none p-4 animate-fade-in"
           role="dialog"
           aria-modal="true"
           aria-labelledby="pwa-guide-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowGuide(false);
-          }}
         >
-          <div className="ledger-card max-w-sm w-full p-5 space-y-3 shadow-xl">
+          <div
+            className="absolute inset-0 bg-slate-900/45 touch-none"
+            onClick={() => setShowGuide(false)}
+            aria-hidden="true"
+          />
+          <div className="relative ledger-card max-w-sm w-full max-h-[85dvh] overflow-y-auto overscroll-contain p-5 space-y-3 shadow-xl">
             <div className="flex items-center justify-between gap-2">
               <h3 id="pwa-guide-title" className="text-base font-semibold text-slate-900">
                 建立「記$」桌面 / 主畫面捷徑
