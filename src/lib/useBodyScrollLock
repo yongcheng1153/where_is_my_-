@@ -1,0 +1,90 @@
+import { useEffect } from 'react';
+
+let activeLockCount = 0;
+let savedScrollY = 0;
+let savedBodyStyles: {
+  position: string;
+  top: string;
+  left: string;
+  right: string;
+  width: string;
+  overflow: string;
+  overscrollBehavior: string;
+} | null = null;
+let savedHtmlStyles: {
+  overflow: string;
+  overscrollBehavior: string;
+} | null = null;
+
+/**
+ * Locks background page scrolling across iOS Safari, Android Chrome, and Desktop browsers
+ * while a modal or bottom sheet is open, restoring the exact scroll position on close.
+ * Uses reference counting so nested/overlapping dialogs never unlock prematurely.
+ */
+export function useBodyScrollLock(locked: boolean): void {
+  useEffect(() => {
+    if (!locked || typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+
+    const { body, documentElement } = document;
+
+    if (activeLockCount === 0) {
+      savedScrollY = window.scrollY || window.pageYOffset || 0;
+      savedBodyStyles = {
+        position: body.style.position,
+        top: body.style.top,
+        left: body.style.left,
+        right: body.style.right,
+        width: body.style.width,
+        overflow: body.style.overflow,
+        overscrollBehavior: body.style.overscrollBehavior,
+      };
+      savedHtmlStyles = {
+        overflow: documentElement.style.overflow,
+        overscrollBehavior: documentElement.style.overscrollBehavior,
+      };
+
+      documentElement.style.overflow = 'hidden';
+      documentElement.style.overscrollBehavior = 'none';
+
+      // Fixing body at -scrollY is required on iOS Safari to stop touch-scroll bleed behind sheets.
+      body.style.position = 'fixed';
+      body.style.top = `-${savedScrollY}px`;
+      body.style.left = '0';
+      body.style.right = '0';
+      body.style.width = '100%';
+      body.style.overflow = 'hidden';
+      body.style.overscrollBehavior = 'none';
+    }
+
+    activeLockCount += 1;
+
+    return () => {
+      activeLockCount = Math.max(0, activeLockCount - 1);
+      if (activeLockCount === 0 && savedBodyStyles && savedHtmlStyles) {
+        const scrollToRestore = savedScrollY;
+
+        body.style.position = savedBodyStyles.position;
+        body.style.top = savedBodyStyles.top;
+        body.style.left = savedBodyStyles.left;
+        body.style.right = savedBodyStyles.right;
+        body.style.width = savedBodyStyles.width;
+        body.style.overflow = savedBodyStyles.overflow;
+        body.style.overscrollBehavior = savedBodyStyles.overscrollBehavior;
+
+        documentElement.style.overflow = savedHtmlStyles.overflow;
+        documentElement.style.overscrollBehavior = savedHtmlStyles.overscrollBehavior;
+
+        savedBodyStyles = null;
+        savedHtmlStyles = null;
+
+        try {
+          window.scrollTo({ top: scrollToRestore, behavior: 'instant' as ScrollBehavior });
+        } catch {
+          window.scrollTo(0, scrollToRestore);
+        }
+      }
+    };
+  }, [locked]);
+}
