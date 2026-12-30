@@ -20,6 +20,7 @@ export function ThemeStudioPanel({
   onSelectTheme,
   onNotify,
 }: ThemeStudioPanelProps) {
+  const [isOpen, setIsOpen] = useState(false);
   const [showJson, setShowJson] = useState(false);
   const activeTheme = getThemeDefinition(activeThemeId);
   const exportJson = showJson ? buildThemeExportJson(activeThemeId) : '';
@@ -54,43 +55,94 @@ export function ThemeStudioPanel({
 
   return (
     <section
-      className="ledger-card p-5 space-y-5"
+      className="ledger-card overflow-hidden"
       aria-labelledby="theme-studio-title"
     >
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div>
-          <h2
-            id="theme-studio-title"
-            className="text-base font-semibold text-slate-900 inline-flex items-center gap-2"
-          >
-            <Palette className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
-            視覺風格引擎與主題切換
-          </h2>
+      {/* Accordion Header Toggle */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-expanded={isOpen}
+        aria-controls="theme-studio-content"
+        className="w-full p-5 min-h-[44px] flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity hover:opacity-85"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2
+              id="theme-studio-title"
+              className="text-base font-semibold text-slate-900 inline-flex items-center gap-2"
+            >
+              <Palette className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+              視覺風格引擎與主題切換
+            </h2>
+            <span
+              className="text-[11px] font-medium px-2 py-0.5 border inline-flex items-center gap-1.5 shrink-0"
+              style={{
+                backgroundColor: 'var(--bg-surface-muted)',
+                borderColor: 'var(--border-subtle)',
+                borderRadius: 'var(--radius-control)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span
+                className="w-2 h-2 inline-block shrink-0 border border-black/15"
+                style={{
+                  backgroundColor: activeTheme.previewSwatches.accent,
+                  borderRadius: activeTheme.id === 'minecraft' ? '0px' : '9999px',
+                }}
+              />
+              {activeTheme.name}
+            </span>
+          </div>
           <p className="text-xs text-slate-500 mt-1 leading-relaxed">
             所有色彩、字體階層、圓角、邊框、陰影與卡片密度均由 CSS Custom Properties 驅動；切換後自動儲存並跨重新整理保留。
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleExport}
-            className="min-h-[40px] px-3.5 ledger-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5" />
-            匯出主題 JSON
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleCopyCssTokens()}
-            className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Copy className="w-3.5 h-3.5" />
-            複製 CSS
-          </button>
-        </div>
-      </div>
+        <span
+          className="w-8 h-8 shrink-0 inline-flex items-center justify-center border"
+          style={{
+            borderColor: 'var(--border-subtle)',
+            borderRadius: 'var(--radius-control)',
+            color: 'var(--text-secondary)',
+            backgroundColor: 'var(--bg-surface-muted)',
+          }}
+          aria-hidden="true"
+        >
+          {isOpen ? (
+            <ChevronUp className="w-4 h-4" />
+          ) : (
+            <ChevronDown className="w-4 h-4" />
+          )}
+        </span>
+      </button>
+
+      {/* Accordion Collapsible Content */}
+      {isOpen && (
+        <div
+          id="theme-studio-content"
+          className="px-5 pb-5 pt-4 space-y-5 border-t"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          {/* Actions Bar */}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="min-h-[40px] px-3.5 ledger-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              匯出主題 JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCopyCssTokens()}
+              className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              複製 CSS
+            </button>
+          </div>
 
       {/* Theme Cards Grid (5 built-in themes) */}
       <div
@@ -234,7 +286,9 @@ export function ThemeStudioPanel({
             {exportJson}
           </pre>
         )}
-      </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
